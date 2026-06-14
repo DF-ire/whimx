@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I AM THANATOS</title>
+<style>
+  :root{
+    --bone:#F2F0EB;       /* cold bone white */
+    --ink:#15140F;        /* near-black */
+    --ash:#9A968C;        /* dead grey */
+    --morgue:#3A4A4A;     /* corpse teal */
+    --pulse:#00E0C8;      /* the only living colour */
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bone);
+    color:var(--ink);
+    font-family:'Courier New',ui-monospace,monospace;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* fixed 3D canvas */
+  #stage{position:fixed;inset:0;z-index:0;}
+  canvas{display:block}
+
+  /* grain + grid overlay */
+  #veil{
+    position:fixed;inset:0;z-index:1;pointer-events:none;
+    background-image:
+      linear-gradient(var(--ash) .5px,transparent .5px),
+      linear-gradient(90deg,var(--ash) .5px,transparent .5px);
+    background-size:80px 80px;
+    opacity:.10;
+    mix-blend-mode:multiply;
+  }
+  #grain{
+    position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.06;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* scroll content */
+  main{position:relative;z-index:3}
+  section{
+    min-height:100vh;
+    display:flex;flex-direction:column;justify-content:center;
+    padding:0 8vw;
+  }
+
+  /* type system */
+  .eyebrow{
+    font-size:.7rem;letter-spacing:.5em;text-transform:uppercase;
+    color:var(--morgue);margin-bottom:1.5rem;
+  }
+  .display{
+    font-family:'Arial Narrow','PingFang SC','Microsoft YaHei','Helvetica Neue',sans-serif;
+    font-weight:800;
+    text-transform:uppercase;
+    line-height:.9;
+    letter-spacing:.01em;
+    transform:scaleY(1.08);transform-origin:left;
+  }
+  h1.display{font-size:clamp(3.5rem,15vw,12rem)}
+  h2.display{font-size:clamp(2.5rem,8vw,6rem)}
+
+  .speak{
+    max-width:34ch;
+    font-size:clamp(1rem,1.4vw,1.25rem);
+    line-height:1.9;
+    margin-top:2rem;
+  }
+  .speak::before{content:"> ";color:var(--pulse)}
+
+  .tag{
+    display:inline-block;border:1px solid var(--ink);
+    padding:.5rem .9rem;font-size:.7rem;letter-spacing:.2em;
+    text-transform:uppercase;margin-top:2.5rem;
+  }
+
+  /* hero specifics */
+  #hero{min-height:100vh;justify-content:space-between;padding-top:6vh;padding-bottom:6vh}
+  .top-rail{display:flex;justify-content:space-between;font-size:.7rem;letter-spacing:.4em;text-transform:uppercase;color:var(--morgue)}
+  .hero-mid{align-self:flex-start}
+  .arc{
+    font-size:clamp(.7rem,1.1vw,.95rem);letter-spacing:.18em;
+    text-transform:uppercase;max-width:40ch;line-height:2;
+    border-left:2px solid var(--pulse);padding-left:1.2rem;margin-top:1.5rem;
+  }
+  .bottom-rail{display:flex;justify-content:space-between;align-items:flex-end;font-size:.7rem;letter-spacing:.3em;text-transform:uppercase;color:var(--morgue)}
+
+  .right{align-items:flex-end;text-align:right}
+  .right .speak{margin-left:auto}
+  .right .speak::before{content:""}
+  .right .speak::after{content:" <";color:var(--pulse)}
+
+  /* progress scrubber */
+  #scrub{position:fixed;right:2vw;top:50%;transform:translateY(-50%);z-index:4;
+    display:flex;flex-direction:column;gap:.6rem;align-items:center}
+  #scrub .dot{width:7px;height:7px;border:1px solid var(--ink);border-radius:50%}
+  #scrub .dot.on{background:var(--pulse);border-color:var(--pulse)}
+  #scrub .line{writing-mode:vertical-rl;font-size:.6rem;letter-spacing:.3em;color:var(--morgue);text-transform:uppercase;margin-top:.5rem}
+
+  /* final */
+  #end{align-items:center;text-align:center;justify-content:center}
+  #end .display{transform:scaleY(1.08);text-align:center;transform-origin:center}
+  .credit{font-size:.65rem;letter-spacing:.3em;color:var(--ash);margin-top:3rem;text-transform:uppercase}
+
+  .hint{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:4;
+    font-size:.6rem;letter-spacing:.3em;text-transform:uppercase;color:var(--morgue);
+    animation:fade 2.6s ease-in-out infinite}
+  @keyframes fade{0%,100%{opacity:.2}50%{opacity:.9}}
+
+  @media (max-width:640px){
+    .display{transform:scaleY(1.18)}
+    section{padding:0 6vw}
+    #scrub{display:none}
+
+    /* On phones the particle cloud fills the width and sits *behind* the text.
+       Give every text block its own frosted backing so it stays readable. */
+    #stage{opacity:.5}                         /* calm the particles down */
+    main{ }
+    .eyebrow,.speak,.arc{
+      background:rgba(242,240,235,.82);
+      backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+      border-radius:3px;
+      padding:.55rem .7rem;
+      box-shadow:0 0 0 1px rgba(21,20,15,.06);
+    }
+    .display{
+      background:rgba(242,240,235,.82);
+      backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+      display:inline-block;padding:.1em .25em .15em;border-radius:3px;
+    }
+    h1.display{font-size:clamp(3rem,17vw,5rem)}
+    h2.display{font-size:clamp(2.2rem,11vw,3.6rem)}
+    .speak{max-width:none;margin-top:1.2rem;font-size:1.02rem;line-height:2}
+    .eyebrow{margin-bottom:1rem;display:inline-block}
+    .arc{margin-top:1.2rem}
+    .tag{background:rgba(242,240,235,.82);backdrop-filter:blur(3px)}
+    /* right-aligned acts read better left-aligned on a narrow screen */
+    .right{align-items:flex-start;text-align:left}
+    .right .speak{margin-left:0}
+    .right .speak::after{content:""}
+    .right .speak::before{content:"> ";color:var(--pulse)}
+    #end{justify-content:center}
+    #end .speak{margin:1.2rem auto 0 !important;text-align:center}
+    .credit{background:rgba(242,240,235,.82);backdrop-filter:blur(3px);
+      display:inline-block;padding:.4rem .6rem;border-radius:3px;margin-left:auto;margin-right:auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .hint{animation:none}
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="veil"></div>
+<div id="grain"></div>
+
+<div id="scrub">
+  <div class="dot" data-i="0"></div>
+  <div class="dot" data-i="1"></div>
+  <div class="dot" data-i="2"></div>
+  <div class="dot" data-i="3"></div>
+  <div class="dot" data-i="4"></div>
+  <div class="line">心跳</div>
+</div>
+
+<main>
+  <section id="hero">
+    <div class="top-rail"><span>时间 · 取走一切</span><span>第 001 卷 · 永世</span></div>
+    <div class="hero-mid">
+      <div class="eyebrow">死神的自述 · I AM THANATOS</div>
+      <h1 class="display">我是<br>死神</h1>
+      <p class="arc">我为你而来,孩子。别移开目光——你称之为终结的,我只当作一次换址。</p>
+    </div>
+    <div class="bottom-rail"><span>向下滚动,被我解开</span><span>青岚 ·&nbsp;∞</span></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">第一幕 · 聚拢 / THE GATHERING</div>
+    <h2 class="display">一颗<br>借来的<br>心跳</h2>
+    <p class="speak">看它跳动——多么笃定,仿佛理应如此。可它从不曾以你之名签发。血里的铁,锻造于一颗将死的恒星;每一次搏动,都是宇宙借给你的节拍。我不偷窃——我只是收回那些借出之物。</p>
+  </section>
+
+
+  <section class="right">
+    <div class="eyebrow">第二幕 · 松脱 / THE LOOSENING</div>
+    <h2 class="display">看那形骸<br>松开</h2>
+    <p class="speak">散开并不可怖,不过是握力的松弛。曾束住你的形状,本就是一个结;而所有的结,生来都是为了被解开。安静些。这一段,很轻。</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">第三幕 · 飘散 / THE SCATTERING</div>
+    <h2 class="display">漂浮,<br>且不<br>恐惧</h2>
+    <p class="speak">有那么一刻,你无处不在,又无处可寻——一团没有边界的云,一个没有嘴的名字。多数人惧怕这种漂散。而我与它同行了亿万年,我告诉你:化为众多,并不疼痛。</p>
+    <span class="tag">我们都将坠落 · 自一具腐朽之躯</span>
+  </section>
+
+  <section class="right">
+    <div class="eyebrow">第四幕 · 回返 / THE RETURN</div>
+    <h2 class="display">花,<br>终将生长</h2>
+    <p class="speak">而我就在花中。从你身上落下的,会以一抹新绿重新攀回地面。坟墓不是句号——它只是泥土尚未读完的一个逗号。你结束了,而句子,仍在继续。</p>
+  </section>
+
+  <section id="end">
+    <div class="eyebrow">第五幕 · 永恒 / ETERNITY</div>
+    <h2 class="display">那,<br>便是<br>永恒</h2>
+    <p class="speak" style="margin-left:auto;margin-right:auto">不是无尽的时间——而是无尽的回还。我不是你的敌人,孩子。我是你所乘之轮的转动。安息吧,下一次绽放,早已付清。</p>
+    <div class="credit">© 2025 青岚 · 时间取走一切 · 一切终将回返</div>
+  </section>
+</main>
+
+<div class="hint">向下滚动 ↓</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
+  camera.position.z = 14;
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  document.getElementById('stage').appendChild(renderer.domElement);
+
+  const COUNT = (innerWidth < 700) ? 9000 : 26000;
+
+  // ---- build 5 target shapes, each an array of positions ----
+  // helper rng
+  function rand(a,b){return a+Math.random()*(b-a);}
+
+  // Shape A: a HEART — implicit-surface heart, points sampled on/near the shell.
+  // Classic heart inequality (Taubin): (x^2 + 9/4 y^2 + z^2 - 1)^3 - x^2 z^3 - 9/80 y^2 z^3 < 0
+  // We orient it upright (lobes up) by mapping that z->up.
+  function heartField(x,y,z){
+    const a=x*x + (9/4)*y*y + z*z - 1;
+    return a*a*a - x*x*z*z*z - (9/80)*y*y*z*z*z;
+  }
+  function shapeHeart(){
+    // sample inside bounding box, keep points near the surface shell
+    for(let tries=0;tries<60;tries++){
+      const x=rand(-1.3,1.3), y=rand(-1.1,1.1), z=rand(-1.3,1.5);
+      const f=heartField(x,y,z);
+      // shell band: near zero -> on surface
+      if(f>-0.12 && f<0.06){
+        const s=2.0; // scale up
+        // map math-z (the heart's long/point axis) to world-Y (upright), point down
+        return [x*s, z*s + 0.3, y*s];
+      }
+    }
+    return [rand(-.4,.4), rand(-.4,.4), rand(-.4,.4)];
+  }
+  // Shape B: heart loosened — slight outward jitter (the beat "softens")
+  function shapeLoose(i, base){
+    return [base[0]*1.15+rand(-.45,.45),
+            base[1]*1.12+rand(-.45,.45),
+            base[2]*1.15+rand(-.45,.45)];
+  }
+  // Shape C: scattered cloud (big diffuse sphere) — full dispersal
+  function shapeCloud(i){
+    const r=rand(2,9);
+    const th=rand(0,Math.PI*2), ph=Math.acos(rand(-1,1));
+    return [Math.sin(ph)*Math.cos(th)*r,
+            Math.cos(ph)*r,
+            Math.sin(ph)*Math.sin(th)*r];
+  }
+  // Shape D: a rising sand-column — particles gather into an upward streaming pillar
+  function shapeRise(i){
+    const t=i/COUNT;
+    const y=-6+t*11;
+    const rad=0.5 + (1-t)*0.6 + rand(-.2,.2);   // narrow, slightly tapering
+    const ang=rand(0,Math.PI*2);
+    return [Math.cos(ang)*rad, y, Math.sin(ang)*rad];
+  }
+  // Shape E: SAND TREE — sand erupts up a trunk then falls like willow strands.
+  // Each particle belongs to either the trunk-fountain or a drooping strand.
+  function shapeSandTree(i){
+    const t=i/COUNT;
+    if(t<0.30){ // trunk: thin rising fountain core
+      const u=t/0.30;
+      const rad=0.35*(1-u*0.4)+rand(-.12,.12);
+      const ang=rand(0,Math.PI*2);
+      return [Math.cos(ang)*rad, -6+u*7.5, Math.sin(ang)*rad];
+    }
+    // canopy strands: pick a branch direction, arc up then droop down (willow)
+    const strand=Math.floor(rand(0,46));
+    const baseAng=strand*2.39996;            // golden-angle spread
+    const s=Math.pow(rand(0,1),0.7);          // along the strand 0..1
+    const reach=2.0+ (strand%7)*0.45;         // how far this strand reaches
+    const up=1.5;                             // crown base height
+    // arc: rise to apex then fall — parabola in height, radius grows outward
+    const r=reach*Math.sin(s*Math.PI*0.5)*1.0;
+    const droop=Math.sin(s*Math.PI)*1.4;      // up then back
+    const fall=-(s*s)*3.2;                    // willow tips fall well below
+    const jx=rand(-.18,.18), jz=rand(-.18,.18), jy=rand(-.12,.12);
+    return [Math.cos(baseAng)*r + jx,
+            up + 1.6 + droop + fall + jy,
+            Math.sin(baseAng)*r + jz];
+  }
+  function shapeBust(i){ return shapeHeart(); }
+
+  const A=new Float32Array(COUNT*3),
+        B=new Float32Array(COUNT*3),
+        C=new Float32Array(COUNT*3),
+        D=new Float32Array(COUNT*3),
+        E=new Float32Array(COUNT*3);
+  for(let i=0;i<COUNT;i++){
+    const a=shapeBust(i);
+    const b=shapeLoose(i,a);
+    const c=shapeCloud(i);
+    const d=shapeRise(i);
+    const e=shapeSandTree(i);
+    const o=i*3;
+    A[o]=a[0];A[o+1]=a[1];A[o+2]=a[2];
+    B[o]=b[0];B[o+1]=b[1];B[o+2]=b[2];
+    C[o]=c[0];C[o+1]=c[1];C[o+2]=c[2];
+    D[o]=d[0];D[o+1]=d[1];D[o+2]=d[2];
+    E[o]=e[0];E[o+1]=e[1];E[o+2]=e[2];
+  }
+  const STAGES=[A,B,C,D,E];
+
+  // current positions (start at A)
+  const cur=new Float32Array(COUNT*3); cur.set(A);
+  const seed=new Float32Array(COUNT);
+  for(let i=0;i<COUNT;i++) seed[i]=Math.random()*Math.PI*2;
+
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(cur,3));
+
+  // colour: mostly ink, a living few in pulse-teal
+  const col=new Float32Array(COUNT*3);
+  const cInk=new THREE.Color('#15140f'), cMor=new THREE.Color('#3a4a4a'), cPulse=new THREE.Color('#00e0c8');
+  for(let i=0;i<COUNT;i++){
+    const o=i*3; let c;
+    const r=Math.random();
+    if(r<0.06) c=cPulse; else if(r<0.30) c=cMor; else c=cInk;
+    col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+
+  const mat=new THREE.PointsMaterial({
+    size: innerWidth<700?0.040:0.030,
+    vertexColors:true, transparent:true, opacity:0.92,
+    depthWrite:false, sizeAttenuation:true
+  });
+  const points=new THREE.Points(geo,mat);
+  scene.add(points);
+
+  // scroll progress 0..1 across whole doc
+  let progress=0, target=0;
+  function onScroll(){
+    const max=document.body.scrollHeight-innerHeight;
+    target=max>0?scrollY/max:0;
+    // scrubber dots
+    const stage=Math.min(4,Math.floor(target*4.999));
+    document.querySelectorAll('#scrub .dot').forEach(d=>{
+      d.classList.toggle('on', +d.dataset.i===stage);
+    });
+    const labels=['心跳','松脱','飘散','回返','永恒'];
+    document.querySelector('#scrub .line').textContent=labels[stage];
+  }
+  addEventListener('scroll',onScroll,{passive:true}); onScroll();
+
+  // pointer disturbance
+  const ptr=new THREE.Vector3(999,999,0); let ptrActive=false;
+  addEventListener('pointermove',e=>{
+    const x=(e.clientX/innerWidth)*2-1, y=-(e.clientY/innerHeight)*2+1;
+    ptr.set(x*9, y*6, 0); ptrActive=true;
+  });
+  addEventListener('pointerleave',()=>ptrActive=false);
+
+  const pos=geo.attributes.position.array;
+  let t=0;
+
+  function lerpStage(p){
+    // p in 0..1 -> blend across STAGES (5 keys = 4 segments)
+    const segs=STAGES.length-1;
+    const f=Math.min(p,0.99999)*segs;
+    const i0=Math.floor(f); const k=f-i0;
+    const S0=STAGES[i0], S1=STAGES[i0+1];
+    // smoothstep
+    const e=k*k*(3-2*k);
+    return [S0,S1,e];
+  }
+
+  function frame(){
+    requestAnimationFrame(frame);
+    progress += (target-progress)*0.06;
+    t += 0.01;
+
+    const [S0,S1,e]=lerpStage(progress);
+
+    // heartbeat: only meaningful near stage 0; lub-dub double pulse
+    const beatPhase = (t*1.6) % (Math.PI*2);
+    const lub = Math.exp(-Math.pow((beatPhase-0.5),2)*6);
+    const dub = Math.exp(-Math.pow((beatPhase-1.5),2)*6)*0.6;
+    const beat = 1 + (lub+dub)*0.12;
+    const heartW = Math.max(0, 1-progress*3.0);   // weight: full at p=0, gone by p~0.33
+
+    // sand-fall: weight ramps up in the final stage
+    const fallW = Math.max(0, (progress-0.78)/0.22);
+
+    for(let i=0;i<COUNT;i++){
+      const o=i*3;
+      // morph target
+      let tx=S0[o]+(S1[o]-S0[o])*e;
+      let ty=S0[o+1]+(S1[o+1]-S0[o+1])*e;
+      let tz=S0[o+2]+(S1[o+2]-S0[o+2])*e;
+
+      // (1) heartbeat scaling about the heart's centre (~y=0.3)
+      if(heartW>0){
+        const cy=0.3;
+        const s=1+(beat-1)*heartW;
+        tx*=s; tz*=s; ty=cy+(ty-cy)*s;
+      }
+
+      // breathing drift (stronger in the middle "scatter" stage)
+      const drift=0.12+Math.sin(progress*Math.PI)*0.55;
+      tx+=Math.sin(t+seed[i])*drift*0.3;
+      ty+=Math.cos(t*0.9+seed[i])*drift*0.3;
+      tz+=Math.sin(t*1.1+seed[i]*1.3)*drift*0.3;
+
+      // (2) sand-fall in final stage: canopy points stream downward & recycle
+      if(fallW>0){
+        const span=10.0;
+        // continuous downward drift, looped, only for points above the base
+        let fy = ((t*1.4 + seed[i]*2.0) % span);
+        const sink = -fy*0.45*fallW;
+        ty += sink;
+        // gentle outward sway as they fall (willow)
+        tx += Math.sin(t*0.7+seed[i])*0.25*fallW;
+        tz += Math.cos(t*0.6+seed[i])*0.25*fallW;
+      }
+
+      // ease current toward target
+      pos[o]  += (tx-pos[o])  *0.08;
+      pos[o+1]+= (ty-pos[o+1])*0.08;
+      pos[o+2]+= (tz-pos[o+2])*0.08;
+      // pointer push
+      if(ptrActive){
+        const dx=pos[o]-ptr.x, dy=pos[o+1]-ptr.y;
+        const d2=dx*dx+dy*dy;
+        if(d2<6){const fdec=(6-d2)/6*0.25; pos[o]+=dx*fdec; pos[o+1]+=dy*fdec;}
+      }
+    }
+    geo.attributes.position.needsUpdate=true;
+
+    // camera: pull back as we descend then settle
+    const camZ=14 - Math.sin(progress*Math.PI)*3 + progress*2;
+    camera.position.z += (camZ-camera.position.z)*0.05;
+    camera.position.y += ((progress*2-1)*1.5 - camera.position.y)*0.05;
+    points.rotation.y = progress*Math.PI*0.7 + t*0.02;
+    camera.lookAt(0, points.rotation.y*0+ (progress*1.5), 0);
+
+    renderer.render(scene,camera);
+  }
+  if(reduce){ // static-ish: just render once per scroll
+    function staticFrame(){requestAnimationFrame(staticFrame);
+      progress+=(target-progress)*0.1;
+      const [S0,S1,e]=lerpStage(progress);
+      for(let i=0;i<COUNT;i++){const o=i*3;
+        pos[o]=S0[o]+(S1[o]-S0[o])*e;
+        pos[o+1]=S0[o+1]+(S1[o+1]-S0[o+1])*e;
+        pos[o+2]=S0[o+2]+(S1[o+2]-S0[o+2])*e;}
+      geo.attributes.position.needsUpdate=true;
+      points.rotation.y=progress*Math.PI*0.7;
+      renderer.render(scene,camera);
+    }
+    staticFrame();
+  } else { frame(); }
+
+  addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  // hide hint after first scroll
+  let scrolled=false;
+  addEventListener('scroll',()=>{if(!scrolled&&scrollY>40){scrolled=true;
+    const h=document.querySelector('.hint'); if(h)h.style.display='none';}},{passive:true});
+})();
+</script>
+</body>
+</html>
